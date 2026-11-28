@@ -16,8 +16,6 @@ autocmd({ "UIEnter", "BufReadPost", "BufNewFile" }, {
       vim.api.nvim_del_augroup_by_name "NvFilePost"
 
       vim.schedule(function()
-        vim.api.nvim_exec_autocmds("FileType", {})
-
         if vim.g.editorconfig then
           require("editorconfig").config(args.buf)
         end

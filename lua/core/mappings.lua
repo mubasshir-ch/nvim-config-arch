@@ -116,11 +116,8 @@ end, { desc = "Toggle inlay hints" })
 -- map ctrl + s to save (:w)
 map({ "n", "i", "v" }, "<C-s>", "<cmd> w <cr>", { desc = "Save file" })
 
--- Copilot keymaps are handled in lua/plugins/copilot.lua by zbirenbaum/copilot.lua
--- (The below mappings were for the legacy github/copilot.vim plugin)
--- map("i", "<C-j>", 'copilot#Accept("\\<CR>")', { expr = true, replace_keycodes = false, desc = "Copilot Accept Suggestion" })
--- map("i", "<C-l>", "<Plug>(copilot-accept-word)", { desc = "Copilot Accept Word" })
--- map("i", "<C-k>", "copilot#Dismiss()", { expr = true, desc = "Copilot Dismiss" })
+-- Copilot inline completion keymaps (<C-j>, <C-l>, <C-k>) are handled in lua/configs/lspconfig.lua
+-- via copilot-language-server and Neovim's built-in vim.lsp.inline_completion.
 
 -- map ctrl + a to select all
 map({ "n", "i", "v" }, "<C-a>", "<Esc>gg0VG$", { noremap = true, silent = true, desc = "Select all" })

@@ -13,6 +13,25 @@ M.ui = {
             lsp = true,
         },
     },
+    statusline = {
+        modules = {
+            lsp = function()
+                local bufnr = vim.api.nvim_win_get_buf(vim.g.statusline_winid or 0)
+                local names = {}
+                for _, client in ipairs(vim.lsp.get_clients { bufnr = bufnr }) do
+                    if client.name ~= "copilot" then
+                        table.insert(names, client.name)
+                    end
+                end
+                if #names == 0 then
+                    return ""
+                end
+                local label = (vim.o.columns > 100 and ("   LSP ~ " .. table.concat(names, ", ") .. " "))
+                    or "   LSP "
+                return "%#St_Lsp#" .. label
+            end,
+        },
+    },
 }
 
 M.nvdash = {

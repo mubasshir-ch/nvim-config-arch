@@ -2,6 +2,7 @@ local lua_lsp_settings = {
     Lua = {
         runtime = { version = "LuaJIT" },
         workspace = {
+            checkThirdParty = false,
             library = {
                 vim.fn.expand "$VIMRUNTIME/lua",
                 vim.fn.stdpath "data" .. "/lazy/ui/nvchad_types",
