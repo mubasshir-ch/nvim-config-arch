@@ -13,6 +13,16 @@ return {
         notifier = {
             enabled = true,
             timeout = 3000,
+            top_down = false,
+        },
+    },
+    keys = {
+        {
+            "<leader>nd",
+            function()
+                Snacks.notifier.hide()
+            end,
+            desc = "Dismiss All Notifications",
         },
     },
 }
