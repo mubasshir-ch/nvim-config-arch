@@ -65,12 +65,7 @@ return {
             end
         end,
         ui = {
-            enable = true,
-            update_debounce = 200,
-            checkboxes = {
-                [" "] = { char = "☐", hl_group = "ObsidianTodo" },
-                ["x"] = { char = "✔", hl_group = "ObsidianDone" },
-            },
+            enable = false,
         },
     },
 }
