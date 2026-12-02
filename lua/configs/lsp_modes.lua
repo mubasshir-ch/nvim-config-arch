@@ -1,22 +1,59 @@
 local M = {}
 
-local function pyright_project_override(root_dir)
+local created_files = {}
+local cleanup_registered = false
+
+local function register_cleanup()
+    if cleanup_registered then
+        return
+    end
+    cleanup_registered = true
+    vim.api.nvim_create_autocmd("VimLeavePre", {
+        group = vim.api.nvim_create_augroup("LspModesCleanup", { clear = true }),
+        callback = function()
+            for path in pairs(created_files) do
+                pcall(os.remove, path)
+            end
+        end,
+    })
+end
+
+local function find_pyright_project_config(root_dir)
     if not root_dir or root_dir == "" then
         return nil
     end
 
     local pyrightconfig = vim.fs.joinpath(root_dir, "pyrightconfig.json")
     if vim.fn.filereadable(pyrightconfig) == 1 then
-        local content = table.concat(vim.fn.readfile(pyrightconfig), "\n")
-        if content:match '"typeCheckingMode"%s*:' then
-            return "pyrightconfig.json pins typeCheckingMode and may override LSP runtime settings"
-        end
+        return pyrightconfig, table.concat(vim.fn.readfile(pyrightconfig), "\n")
     end
 
     local pyproject = vim.fs.joinpath(root_dir, "pyproject.toml")
     if vim.fn.filereadable(pyproject) == 1 then
+        local lines = vim.fn.readfile(pyproject)
+        for _, line in ipairs(lines) do
+            if line:match "^%s*%[tool%.basedpyright%]" or line:match "^%s*%[tool%.pyright%]" then
+                return pyproject, table.concat(lines, "\n")
+            end
+        end
+    end
+
+    return nil
+end
+
+local function pyright_project_override(root_dir)
+    local cfg_path, cfg_text = find_pyright_project_config(root_dir)
+    if not cfg_path or not cfg_text then
+        return nil
+    end
+
+    if cfg_path:match "pyrightconfig%.json$" and cfg_text:match '"typeCheckingMode"%s*:' then
+        return "pyrightconfig.json pins typeCheckingMode and may override LSP runtime settings"
+    end
+
+    if cfg_path:match "pyproject%.toml$" then
         local in_section = false
-        for _, line in ipairs(vim.fn.readfile(pyproject)) do
+        for _, line in ipairs(vim.split(cfg_text, "\n", { plain = true })) do
             if line:match "^%s*%[tool%.basedpyright%]" or line:match "^%s*%[tool%.pyright%]" then
                 in_section = true
             elseif line:match "^%s*%[" then
@@ -65,9 +102,51 @@ local function get_nested(tbl, path)
     return cur
 end
 
+local function write_basedpyright_override(client, mode)
+    local root_dir = client.config and client.config.root_dir
+    local cfg_path, cfg_text = find_pyright_project_config(root_dir)
+    if not cfg_path then
+        set_nested(client.settings, { "basedpyright", "analysis", "configFilePath" }, nil)
+        set_nested(client.settings, { "basedpyright", "analysis", "typeCheckingMode" }, mode)
+        return
+    end
+
+    local dir = vim.fs.joinpath(vim.fn.stdpath "cache", "lsp_modes")
+    vim.fn.mkdir(dir, "p")
+    local override_file = vim.fs.joinpath(dir, string.format("basedpyright-%d-%d.json", vim.fn.getpid(), client.id))
+
+    local extra_paths = { root_dir }
+    local src_dir = vim.fs.joinpath(root_dir, "src")
+    if vim.fn.isdirectory(src_dir) == 1 then
+        table.insert(extra_paths, src_dir)
+    end
+
+    local override = {
+        extends = cfg_path,
+        include = { root_dir },
+        extraPaths = extra_paths,
+        typeCheckingMode = mode,
+    }
+    if
+        vim.fn.isdirectory(vim.fs.joinpath(root_dir, ".venv")) == 1
+        and not cfg_text:match "venvPath"
+        and not cfg_text:match "pythonPath"
+    then
+        override.venvPath = root_dir
+        override.venv = ".venv"
+    end
+
+    vim.fn.writefile({ vim.json.encode(override) }, override_file)
+    created_files[override_file] = true
+    register_cleanup()
+
+    set_nested(client.settings, { "basedpyright", "analysis", "configFilePath" }, override_file)
+    set_nested(client.settings, { "basedpyright", "analysis", "typeCheckingMode" }, mode)
+end
+
 local function pyright_spec(root_key)
-    local modes = root_key == "basedpyright"
-            and { "off", "basic", "standard", "strict", "recommended", "all" }
+    local is_based = root_key == "basedpyright"
+    local modes = is_based and { "off", "basic", "standard", "strict", "recommended", "all" }
         or { "off", "basic", "standard", "strict" }
     local path = { root_key, "analysis", "typeCheckingMode" }
 
@@ -78,11 +157,15 @@ local function pyright_spec(root_key)
             return get_nested(client.settings, path)
         end,
         apply = function(client, mode)
-            set_nested(client.settings, path, mode)
+            if is_based then
+                write_basedpyright_override(client, mode)
+            else
+                set_nested(client.settings, path, mode)
+            end
         end,
-        project_warning = function(client)
+        project_warning = (not is_based) and function(client)
             return pyright_project_override(client.config and client.config.root_dir)
-        end,
+        end or nil,
     }
 end
 
@@ -185,7 +268,7 @@ function M.set(client, mode)
         client.config.settings = client.settings
     end
 
-    local payload = spec.pull and { settings = nil } or { settings = client.settings }
+    local payload = spec.pull and { settings = vim.NIL } or { settings = client.settings }
     client:notify("workspace/didChangeConfiguration", payload)
 
     local warn = spec.project_warning and spec.project_warning(client) or nil
