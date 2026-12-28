@@ -9,6 +9,7 @@ M.ui = {
         icons = true,
         lspkind_text = true,
         style = "flat_dark",
+        match = true,
         format_colors = {
             lsp = true,
         },

@@ -16,13 +16,28 @@ return {
         },
         opts_extend = { "sources.default" },
         opts = function()
-            -- We can still use the nvchad blink config if the module is available
-            -- or define our own. Since nvchad/ui is installed, this should work.
-            local ok, config = pcall(require, "nvchad.blink.config")
-            if ok then
-                return config
-            end
-            return {} -- Fallback
+            dofile(vim.g.base46_cache .. "blink")
+            return {
+                snippets = { preset = "luasnip" },
+                cmdline = { enabled = true },
+                appearance = { nerd_font_variant = "normal" },
+                fuzzy = { implementation = "prefer_rust" },
+                sources = { default = { "lsp", "snippets", "buffer", "path" } },
+                keymap = {
+                    preset = "default",
+                    ["<CR>"] = { "accept", "fallback" },
+                    ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
+                    ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
+                },
+                completion = {
+                    documentation = {
+                        auto_show = true,
+                        auto_show_delay_ms = 200,
+                        window = { border = "single" },
+                    },
+                    menu = require("nvchad.blink").menu,
+                },
+            }
         end,
     },
 }
