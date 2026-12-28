@@ -163,32 +163,16 @@ map("n", "<leader>ti", function()
 end, { desc = "Toggle between 2-space and 4-space indentation" })
 
 map("n", "<F5>", function()
-    local file = vim.fn.expand "%"
-    local fNoExt = vim.fn.expand "%:r"
-    local exe = fNoExt
-    if not exe:match "^/" and not exe:match "^%./" then
-        exe = "./" .. exe
-    end
-    local ft = vim.bo.filetype
-    require("nvchad.term").runner {
-        id = "horizontalTerm",
-        pos = "sp",
-        cmd = function()
-            local ft_cmds = {
-                python = "python3 " .. file,
-                cpp =
-                    "clear && g++ --std=c++23 -DLOCAL -Wall -Wextra -Wshadow -O2 -lm -g -fsanitize=address,undefined -o "
-                    .. exe
-                    .. " "
-                    .. file
-                    .. " && "
-                    .. exe
-                    .. " <in.txt | tee out.txt",
-            }
-            return ft_cmds[ft]
-        end,
-    }
+    require("configs.code_runner").run()
 end, { desc = "Run code" })
+
+map("n", "<S-F5>", function()
+    require("configs.code_runner").select_and_run()
+end, { desc = "Select default runner and run code" })
+
+map("n", "<F17>", function()
+    require("configs.code_runner").select_and_run()
+end, { desc = "Select default runner and run code" })
 
 map("n", "<C-h>", "<cmd>TmuxNavigateLeft<cr>", { desc = "Tmux Navigate Left" })
 map("n", "<C-j>", "<cmd>TmuxNavigateDown<cr>", { desc = "Tmux Navigate Down" })
